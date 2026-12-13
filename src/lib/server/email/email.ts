@@ -1,6 +1,8 @@
 import { SMTPClient } from 'emailjs';
+import { env } from '$env/dynamic/private';
 import { LOCAL_EMAIL, POSTMARK_SERVER_TOKEN } from '$env/static/private';
 import postmark from 'postmark';
+import { sendViaSequenzy } from './sequenzy';
 import { dev } from '$app/environment';
 import { inline } from '@css-inline/css-inline';
 import layout from './layout.html?raw';
@@ -77,6 +79,22 @@ export const sendEmail = async (options: {
 
 	if (!dev) {
 		try {
+			if (
+				env.EMAIL_PROVIDER === 'sequenzy' ||
+				(!POSTMARK_SERVER_TOKEN && Boolean(env.SEQUENZY_API_KEY))
+			) {
+				if (!env.SEQUENZY_API_KEY) {
+					throw new Error('SEQUENZY_API_KEY is required when EMAIL_PROVIDER=sequenzy');
+				}
+				return await sendViaSequenzy({
+					apiKey: env.SEQUENZY_API_KEY,
+					from: options.from,
+					to: options.to,
+					subject: options.subject,
+					htmlBody: options.htmlBody
+				});
+			}
+
 			const postmarkClient = new postmark.ServerClient(POSTMARK_SERVER_TOKEN);
 			const result = await postmarkClient.sendEmail({
 				From: options.from,
